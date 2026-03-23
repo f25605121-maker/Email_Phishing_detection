@@ -1,0 +1,970 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sentinel | AI Phishing Detection</title>
+
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&family=JetBrains+Mono:wght@400;700&display=swap"
+        rel="stylesheet">
+
+    <!-- Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <!-- Charts -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        :root {
+            --primary: #6366f1;
+            --secondary: #a855f7;
+            --accent: #ec4899;
+            --success: #10b981;
+            --danger: #ef4444;
+            --warning: #f59e0b;
+            --dark-bg: #0f172a;
+            --card-bg: rgba(30, 41, 59, 0.7);
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Outfit', sans-serif;
+            background-color: var(--dark-bg);
+            background-image:
+                radial-gradient(at 0% 0%, hsla(253, 16%, 7%, 1) 0, transparent 50%),
+                radial-gradient(at 50% 0%, hsla(225, 39%, 30%, 1) 0, transparent 50%),
+                radial-gradient(at 100% 0%, hsla(339, 49%, 30%, 1) 0, transparent 50%);
+            color: var(--text-main);
+            min-height: 100vh;
+            overflow-x: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .glass {
+            background: var(--card-bg);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 16px;
+            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.1);
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 2rem;
+            width: 100%;
+        }
+
+        /* Header & Nav */
+        header {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin-bottom: 2rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            padding-bottom: 1rem;
+        }
+
+        .logo {
+            font-size: 2rem;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 1.5rem;
+            background: linear-gradient(to right, var(--primary), var(--accent));
+            background-clip: text;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .nav-tabs {
+            display: flex;
+            gap: 10px;
+            background: rgba(255, 255, 255, 0.05);
+            padding: 8px;
+            border-radius: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+        }
+
+        .nav-btn {
+            background: transparent;
+            border: none;
+            color: var(--text-muted);
+            padding: 12px 24px;
+            border-radius: 10px;
+            font-family: 'Outfit', sans-serif;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.95rem;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .nav-btn::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.1), transparent);
+            transition: left 0.5s;
+        }
+
+        .nav-btn:hover::before {
+            left: 100%;
+        }
+
+        .nav-btn.active {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+            color: white;
+            box-shadow: 0 8px 20px rgba(99, 102, 241, 0.4);
+            transform: translateY(-2px);
+        }
+
+        .nav-btn:hover:not(.active) {
+            background: rgba(255, 255, 255, 0.08);
+            color: white;
+        }
+
+        /* Tab Content Zones */
+        .tab-content {
+            display: none;
+            animation: slideInUp 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+            opacity: 0;
+        }
+
+        .tab-content.active {
+            display: block;
+            animation: slideInUp 0.5s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+        }
+
+        @keyframes slideInUp {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* Tab 1: Single Scan */
+        textarea {
+            width: 100%;
+            height: 300px;
+            background: rgba(15, 23, 42, 0.6);
+            border: 2px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            padding: 1.5rem;
+            color: var(--text-main);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 1rem;
+            resize: none;
+            margin-bottom: 1.5rem;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        textarea:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 20px rgba(99, 102, 241, 0.2);
+            background: rgba(15, 23, 42, 0.8);
+        }
+
+        .action-btn {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+            color: white;
+            border: none;
+            border-radius: 12px;
+            padding: 1.2rem 2rem;
+            font-size: 1.1rem;
+            font-weight: 700;
+            cursor: pointer;
+            width: 100%;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 4px 15px rgba(99, 102, 241, 0.3);
+        }
+
+        .action-btn::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 0;
+            height: 0;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.3);
+            transform: translate(-50%, -50%);
+            transition: width 0.6s, height 0.6s;
+        }
+
+        .action-btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 25px rgba(99, 102, 241, 0.5);
+        }
+
+        .action-btn:active::before {
+            width: 300px;
+            height: 300px;
+        }
+
+        /* Results */
+        .result-box {
+            margin-top: 2rem;
+            padding: 2rem;
+            display: none;
+            border-left: 5px solid transparent;
+            animation: slideInUp 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .result-box::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, transparent, currentColor, transparent);
+            opacity: 0.5;
+        }
+
+        /* Tab 2: INBOX STYLES (Option A) */
+        .inbox-container {
+            min-height: 600px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .inbox-toolbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding-bottom: 1.5rem;
+            margin-bottom: 1rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .refresh-btn {
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            padding: 10px 18px;
+            border-radius: 10px;
+            cursor: pointer;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            font-size: 0.95rem;
+        }
+
+        .refresh-btn:hover {
+            background: rgba(255, 255, 255, 0.15);
+            border-color: rgba(255, 255, 255, 0.3);
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(255, 255, 255, 0.1);
+        }
+
+        .inbox-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .inbox-header {
+            text-align: left;
+            padding: 1rem;
+            color: var(--text-muted);
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .inbox-row {
+            transition: background 0.2s;
+            cursor: default;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+        }
+
+        .inbox-row:hover {
+            background: rgba(255, 255, 255, 0.03);
+        }
+
+        .inbox-cell {
+            padding: 1.2rem 1rem;
+            vertical-align: top;
+        }
+
+        .status-badge-sm {
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            text-transform: uppercase;
+        }
+
+        .status-phishing {
+            background: rgba(239, 68, 68, 0.2);
+            color: var(--danger);
+        }
+
+        .status-safe {
+            background: rgba(16, 185, 129, 0.2);
+            color: var(--success);
+        }
+
+        .sender-name {
+            font-weight: 600;
+            color: white;
+            margin-bottom: 4px;
+        }
+
+        .email-subject {
+            color: #ddd;
+            font-weight: 500;
+            margin-bottom: 4px;
+        }
+
+        .email-preview {
+            color: var(--text-muted);
+            font-size: 0.9rem;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 400px;
+        }
+
+        /* Modal Styles */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(15, 23, 42, 0.9);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            backdrop-filter: blur(8px);
+        }
+
+        .modal-content {
+            max-width: 800px;
+            width: 90%;
+            max-height: 80vh;
+            overflow-y: auto;
+            padding: 2.5rem;
+            position: relative;
+        }
+
+        .close-modal {
+            position: absolute;
+            top: 1rem;
+            right: 1.5rem;
+            font-size: 1.5rem;
+            cursor: pointer;
+            color: var(--text-muted);
+        }
+
+        .modal-header {
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            padding-bottom: 1.5rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .modal-body {
+            line-height: 1.6;
+            color: var(--text-main);
+            background: rgba(0, 0, 0, 0.3);
+            padding: 1.5rem;
+            border-radius: 12px;
+            white-space: pre-wrap;
+            font-family: 'Outfit', sans-serif;
+        }
+
+        .analysis-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-weight: 700;
+            margin-bottom: 1rem;
+        }
+
+        /* Animation */
+        .inbox-row {
+            animation: slideIn 0.3s ease-out forwards;
+            opacity: 0;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateX(-10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+
+        /* Integration Card for Connect State */
+        .integration-card {
+            text-align: center;
+            padding: 6rem 2rem;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+        }
+
+        .google-btn {
+            background: linear-gradient(135deg, #4285f4 0%, #1f6feb 100%);
+            color: white;
+            border: none;
+            padding: 14px 28px;
+            border-radius: 30px;
+            font-weight: 600;
+            font-size: 1.1rem;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 12px;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            margin-top: 30px;
+            box-shadow: 0 4px 15px rgba(66, 133, 244, 0.3);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .google-btn::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 0;
+            height: 0;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.2);
+            transform: translate(-50%, -50%);
+            transition: width 0.6s, height 0.6s;
+        }
+
+        .google-btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 25px rgba(66, 133, 244, 0.5);
+        }
+
+        .google-btn:active::before {
+            width: 300px;
+            height: 300px;
+        }
+
+        /* Tab 3: Dashboard */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+
+        .stat-card {
+            padding: 2rem;
+            text-align: center;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .stat-card::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(circle, rgba(255, 255, 255, 0.1) 0%, transparent 70%);
+            transition: all 0.5s;
+            opacity: 0;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 30px rgba(99, 102, 241, 0.2);
+        }
+
+        .stat-card:hover::before {
+            opacity: 1;
+        }
+
+        .stat-val {
+            font-size: 2.8rem;
+            font-weight: 700;
+            margin-bottom: 10px;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            background-clip: text;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .log-window {
+            height: 400px;
+            overflow-y: auto;
+            background: black;
+            border-radius: 12px;
+            padding: 1rem;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.9rem;
+        }
+
+        .log-line {
+            padding: 5px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="container">
+        <!-- Header -->
+        <header>
+            <div class="logo">
+                <i class="fa-solid fa-shield-halved"></i>
+                SENTINEL AI
+            </div>
+
+            <nav class="nav-tabs">
+                <button class="nav-btn active" onclick="showTab('tab-single')" id="nav-tab-single">
+                    <i class="fa-solid fa-magnifying-glass"></i> Single Analysis
+                </button>
+                <button class="nav-btn" onclick="showTab('tab-connect')" id="nav-tab-connect">
+                    <i class="fa-brands fa-google"></i> Gmail Inbox
+                </button>
+                <button class="nav-btn" onclick="showTab('tab-dashboard')" id="nav-tab-dashboard">
+                    <i class="fa-solid fa-chart-line"></i> Dashboard
+                </button>
+            </nav>
+        </header>
+
+        <!-- TAB 1: Single Email Analysis -->
+        <div id="tab-single" class="tab-content active">
+            <div class="glass" style="padding: 2rem;">
+                <h2 style="margin-bottom: 1rem;"><i class="fa-solid fa-envelope-open-text"></i> Analyze Suspicious Email
+                </h2>
+                <textarea id="emailInput"
+                    placeholder="Paste the email content here (Subject, Body, Headers)..."></textarea>
+
+                <button class="action-btn" onclick="analyzeSingleEmail()" id="analyzeBtn">
+                    SCAN CONTENT
+                </button>
+
+                <!-- Loading -->
+                <div id="singleLoading" style="display: none; text-align: center; margin-top: 2rem;">
+                    <i class="fa-solid fa-circle-notch fa-spin fa-2x" style="color: var(--primary)"></i>
+                    <p style="margin-top: 10px; color: var(--text-muted)">Analyzing patterns...</p>
+                </div>
+
+                <!-- Results -->
+                <div id="singleResult" class="glass result-box">
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <div>
+                            <h3 id="resTitle" style="font-size: 1.5rem;">RESULT</h3>
+                            <p id="resDesc" style="color: var(--text-muted);">Description</p>
+                        </div>
+                        <div style="text-align: right;">
+                            <div id="resScore" style="font-size: 2rem; font-weight: bold;">0%</div>
+                            <small>Confidence</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 2: Gmail Inbox (Option A) -->
+        <div id="tab-connect" class="tab-content">
+            <div class="glass inbox-container">
+
+                <!-- State 1: Connect Promo -->
+                <div id="gmail-auth-state" class="integration-card">
+                    <div
+                        style="width: 100px; height: 100px; background: rgba(99, 102, 241, 0.1); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin-bottom: 20px;">
+                        <i class="fa-brands fa-google" style="font-size: 3rem; color: var(--primary);"></i>
+                    </div>
+                    <h2 style="font-size: 2rem; margin-bottom: 10px;">Connect Gmail</h2>
+                    <p style="color: var(--text-muted); max-width: 500px; margin: 0 auto; line-height: 1.6;">
+                        Securely connect your inbox to scan for phishing attempts in real-time.
+                        We identify malicious emails and highlight them for you.
+                    </p>
+
+                    <button class="google-btn" onclick="startGmailAuth()">
+                        <i class="fa-brands fa-google" style="margin-right: 10px; font-size: 1.2rem;"></i>
+                        Sign in with Google
+                    </button>
+                    <div id="gmail-status-text" style="margin-top: 20px; font-size: 0.9rem; color: var(--text-muted);">
+                        <button class="refresh-btn" onclick="checkGmailConnection()"
+                            style="background: rgba(255,255,255,0.05); font-size: 0.8rem; padding: 5px 15px;">
+                            <i class="fa-solid fa-rotate-right"></i> Check Connection
+                        </button>
+                    </div>
+                </div>
+
+                <!-- State 2: Loading -->
+                <div id="gmail-loading" style="display: none; text-align: center; padding: 6rem;">
+                    <i class="fa-solid fa-circle-notch fa-spin fa-3x" style="color: var(--primary)"></i>
+                    <h3 style="margin-top: 20px;">Checking Account...</h3>
+                </div>
+
+                <!-- State 3: Connected View -->
+                <div id="gmail-connected-state" style="display: none; padding: 4rem 2rem; text-align: center;">
+                    <div
+                        style="width: 100px; height: 100px; background: rgba(16, 185, 129, 0.1); border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 20px;">
+                        <i class="fa-solid fa-circle-check" style="font-size: 3rem; color: var(--success);"></i>
+                    </div>
+                    <h2 style="font-size: 2rem; margin-bottom: 5px;">Account Connected</h2>
+                    <p style="color: var(--text-muted); margin-bottom: 30px;">
+                        You have successfully granted Sentinel AI access to your Gmail account.
+                    </p>
+
+                    <div class="glass"
+                        style="max-width: 400px; margin: 0 auto; padding: 1.5rem; border-color: var(--primary);">
+                        <div style="text-align: left;">
+                            <small
+                                style="color: var(--text-muted); font-size: 0.7rem; text-transform: uppercase; font-weight: bold; letter-spacing: 1px;">Google
+                                ID Status</small>
+                            <div id="connected-email"
+                                style="font-size: 1.1rem; font-weight: 600; margin-top: 5px; color: white;">...</div>
+                        </div>
+                    </div>
+
+                    <div
+                        style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; max-width: 400px; margin: 20px auto;">
+                        <div class="glass" style="padding: 1rem; border-color: rgba(255,255,255,0.05);">
+                            <div id="stat-total-emails"
+                                style="font-size: 1.5rem; font-weight: bold; color: var(--primary);">
+                                <i class="fa-solid fa-circle-notch fa-spin" style="font-size: 1rem;"></i>
+                            </div>
+                            <small style="color: var(--text-muted);">Inbox Emails</small>
+                        </div>
+                        <div class="glass" style="padding: 1rem; border-color: rgba(239, 68, 68, 0.2);">
+                            <div id="stat-phishing-emails"
+                                style="font-size: 1.5rem; font-weight: bold; color: var(--danger);">
+                                <i class="fa-solid fa-circle-notch fa-spin" style="font-size: 1rem;"></i>
+                            </div>
+                            <small style="color: var(--text-muted);">Phishing Threats</small>
+                        </div>
+                    </div>
+
+                    <p id="stat-disclaimer" style="font-size: 0.8rem; color: var(--text-muted);">Analyzing inbox
+                        health...</p>
+
+                    <button class="refresh-btn"
+                        style="margin: 40px auto 0; background: rgba(239, 68, 68, 0.1); color: var(--danger);"
+                        onclick="disconnectAccount()">
+                        <i class="fa-solid fa-link-slash"></i> Disconnect Account
+                    </button>
+                </div>
+
+            </div>
+        </div>
+
+        <!-- TAB 3: Dashboard -->
+        <div id="tab-dashboard" class="tab-content">
+
+            <div class="stats-grid">
+                <div class="glass stat-card">
+                    <div class="stat-val" id="dashTotal">0</div>
+                    <div class="stat-label">Total Scanned</div>
+                </div>
+                <div class="glass stat-card">
+                    <div class="stat-val" id="dashThreats" style="color: var(--danger)">0</div>
+                    <div class="stat-label">Phishing Detected</div>
+                </div>
+                <div class="glass stat-card">
+                    <div class="stat-val" id="dashSafe" style="color: var(--success)">0</div>
+                    <div class="stat-label">Legitimate</div>
+                </div>
+            </div>
+
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 2rem;">
+                <div class="glass" style="padding: 1rem; height: 350px;">
+                    <h3 style="margin-bottom: 1rem; text-align: center;">Attack Distribution</h3>
+                    <div style="height: 280px;">
+                        <canvas id="dashboardChart"></canvas>
+                    </div>
+                </div>
+
+                <div class="glass" style="padding: 1rem; display: flex; flex-direction: column;">
+                    <h3 style="margin-bottom: 1rem;"><i class="fa-solid fa-terminal"></i> Live Security Logs</h3>
+                    <div class="log-window" id="dashboardLogs">
+                        <div style="text-align: center; color: #555; margin-top: 50px;">Waiting for logs...</div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+    </div>
+
+    <!-- Modal for Email Details -->
+    <div id="emailModal" class="modal-overlay" onclick="if(event.target === this) closeModal()">
+        <div class="glass modal-content">
+            <span class="close-modal" onclick="closeModal()">&times;</span>
+            <div id="modalContent">
+                <!-- Dynamic content -->
+            </div>
+        </div>
+    </div>
+
+    <!-- SCRIPTS -->
+    <script>
+        // --- Navigation ---
+        function showTab(tabId) {
+            // Hide all
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.nav-btn').forEach(el => el.classList.remove('active'));
+
+            // Show target
+            document.getElementById(tabId).classList.add('active');
+            document.getElementById('nav-' + tabId).classList.add('active');
+
+            if (tabId === 'tab-connect') {
+                checkGmailConnection();
+            }
+            if (tabId === 'tab-dashboard') {
+                refreshDashboard();
+            }
+        }
+
+        // --- Tab 1: Single Scan ---
+        async function analyzeSingleEmail() {
+            const input = document.getElementById('emailInput').value;
+            if (!input.trim()) return;
+
+            document.getElementById('analyzeBtn').disabled = true;
+            document.getElementById('singleLoading').style.display = 'block';
+            document.getElementById('singleResult').style.display = 'none';
+
+            try {
+                const res = await fetch('/predict', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email: input })
+                });
+                const data = await res.json();
+
+                const isPhish = data.result === 'PHISHING';
+                const box = document.getElementById('singleResult');
+
+                box.style.display = 'block';
+                box.style.borderLeftColor = isPhish ? 'var(--danger)' : 'var(--success)';
+                box.style.background = isPhish ? 'rgba(239, 68, 68, 0.1)' : 'rgba(16, 185, 129, 0.1)';
+
+                document.getElementById('resTitle').textContent = data.result;
+                document.getElementById('resTitle').style.color = isPhish ? 'var(--danger)' : 'var(--success)';
+                document.getElementById('resDesc').textContent = isPhish ? 'High risk detected.' : 'Content appears safe.';
+                document.getElementById('resScore').textContent = Math.round(data.confidence) + '%';
+                document.getElementById('resScore').style.color = isPhish ? 'var(--danger)' : 'var(--success)';
+
+            } catch (e) {
+                alert('Analysis failed');
+            } finally {
+                document.getElementById('analyzeBtn').disabled = false;
+                document.getElementById('singleLoading').style.display = 'none';
+            }
+        }
+
+        // --- Tab 2: Gmail Integration (Asynchronous Loading) ---
+        async function checkGmailConnection() {
+            // 1. Check Account Info (FAST)
+            try {
+                const res = await fetch('/gmail_account');
+                const data = await res.json();
+
+                if (res.status === 401 && data.auth_needed) {
+                    document.getElementById('gmail-auth-state').style.display = 'flex';
+                    document.getElementById('gmail-loading').style.display = 'none';
+                    document.getElementById('gmail-connected-state').style.display = 'none';
+                    return;
+                }
+
+                if (data.status === 'connected') {
+                    // Switch to connected state IMMEDIATELY
+                    document.getElementById('gmail-auth-state').style.display = 'none';
+                    document.getElementById('gmail-loading').style.display = 'none';
+                    document.getElementById('gmail-connected-state').style.display = 'block';
+                    document.getElementById('connected-email').textContent = data.email;
+
+                    // 2. Fetch Stats in BACKGROUND (SLOW)
+                    fetchGmailStats();
+                } else {
+                    document.getElementById('gmail-auth-state').style.display = 'flex';
+                }
+            } catch (e) {
+                console.error("Connection check failed:", e);
+                document.getElementById('gmail-auth-state').style.display = 'flex';
+                document.getElementById('gmail-loading').style.display = 'none';
+            }
+        }
+
+        async function fetchGmailStats() {
+            try {
+                const res = await fetch('/gmail_stats');
+                const stats = await res.json();
+
+                if (stats.total_inbox !== undefined) {
+                    document.getElementById('stat-total-emails').textContent = stats.total_inbox.toLocaleString();
+                    document.getElementById('stat-phishing-emails').textContent = stats.phishing_detected;
+                    document.getElementById('stat-disclaimer').textContent = `* Summary based on last ${stats.scan_limit} items`;
+                }
+            } catch (e) {
+                console.error("Stats fetch failed:", e);
+                document.getElementById('stat-total-emails').textContent = "---";
+                document.getElementById('stat-phishing-emails').textContent = "---";
+                document.getElementById('stat-disclaimer').textContent = "Failed to load summary.";
+            }
+        }
+
+        async function startGmailAuth() {
+            document.getElementById('gmail-status-text').innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Preparing Secure Access...';
+
+            try {
+                const res = await fetch('/google_auth_url');
+                const data = await res.json();
+
+                if (data.url) {
+                    const width = 500, height = 600;
+                    const left = (window.screen.width / 2) - (width / 2);
+                    const top = (window.screen.height / 2) - (height / 2);
+
+                    const popup = window.open(data.url, 'google_auth', `width=${width},height=${height},top=${top},left=${left}`);
+                    document.getElementById('gmail-status-text').innerHTML = 'Authentication in progress...';
+
+                    const timer = setInterval(() => {
+                        if (popup.closed) {
+                            clearInterval(timer);
+                            checkGmailConnection();
+                        }
+                    }, 1000);
+                }
+            } catch (e) {
+                alert('Authentication flow failed');
+            }
+        }
+
+        function disconnectAccount() {
+            if (confirm("Disconnect Google Account from Sentinel AI?")) {
+                document.getElementById('gmail-connected-state').style.display = 'none';
+                document.getElementById('gmail-auth-state').style.display = 'flex';
+                document.getElementById('gmail-status-text').innerHTML = '<span style="color: var(--danger)">Session ended. Re-connect to resume access.</span>';
+            }
+        }
+
+        // --- Tab 3: Dashboard ---
+        let dashboardChartInstance;
+
+        async function refreshDashboard() {
+            try {
+                // Fetch Stats
+                const sRes = await fetch('/stats');
+                const sData = await sRes.json();
+
+                document.getElementById('dashTotal').textContent = sData.total;
+                document.getElementById('dashThreats').textContent = sData.phishing;
+                document.getElementById('dashSafe').textContent = sData.legitimate;
+
+                // Update Chart
+                const ctx = document.getElementById('dashboardChart').getContext('2d');
+                if (dashboardChartInstance) dashboardChartInstance.destroy();
+
+                dashboardChartInstance = new Chart(ctx, {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['Safe', 'Phishing'],
+                        datasets: [{
+                            data: [sData.legitimate, sData.phishing],
+                            backgroundColor: ['#10b981', '#ef4444'],
+                            borderWidth: 0
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { position: 'bottom', labels: { color: '#aaa' } }
+                        }
+                    }
+                });
+
+                // Fetch Logs
+                const lRes = await fetch('/logs');
+                const lData = await lRes.json();
+                const logCont = document.getElementById('dashboardLogs');
+
+                if (lData.logs.length > 0) {
+                    logCont.innerHTML = lData.logs.map(log => `
+                        <div class="log-line">
+                            <span style="color: #666; font-size: 0.8rem;">></span> ${log}
+                        </div>
+                    `).join('');
+                } else {
+                    logCont.innerHTML = '<div style="text-align: center; margin-top:20px; color:#555">No logs yet.</div>';
+                }
+
+            } catch (e) { console.error(e); }
+        }
+
+        // Init
+        window.onload = function () {
+            // Start on Gmail Inbox Tab as requested
+            showTab('tab-connect');
+        };
+
+    </script>
+</body>
+
+</html>
